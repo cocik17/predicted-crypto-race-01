@@ -1,18 +1,30 @@
-// Sandbox entrypoint for predicted-crypto-race-01 (program/v1, Node 22, standard library only).
-// Copies PREDICTED.json from the repository root (/bot) to /output/PREDICTED.json.
-// Live trading runs on your own infrastructure using starter/node/bot.mjs or starter/python/main.py;
-// this sandbox runs with no network and env_secrets: false.
+// Semarang Steady Momentum — sandbox entrypoint (predicted-crypto-race-01).
+// The live bot trades on predicted.gg paper markets from node/bot.mjs;
+// this entrypoint only hands the signed PREDICTED.json bind record to the
+// grader by copying it into the output directory, verifying it parses first.
 
-import { copyFileSync, mkdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const BOT_DIR = process.env.MAKEFUN_BOT_DIR ?? '/bot';
-const OUTPUT_DIR = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const ENTRY = 'semarang-steady-momentum';
+const botDir = process.env.MAKEFUN_BOT_DIR ?? '/bot';
+const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const source = join(botDir, 'PREDICTED.json');
+const target = join(outputDir, 'PREDICTED.json');
 
-mkdirSync(OUTPUT_DIR, { recursive: true });
+let bind: { handle?: string; order?: unknown; receipt?: unknown };
 try {
-  copyFileSync(join(BOT_DIR, 'PREDICTED.json'), join(OUTPUT_DIR, 'PREDICTED.json'));
+  bind = JSON.parse(readFileSync(source, 'utf8'));
 } catch (err) {
-  console.error(`PREDICTED.json could not be copied from ${BOT_DIR}: ${(err as Error).message}`);
+  console.error(`[${ENTRY}] PREDICTED.json unreadable at ${source}: ${(err as Error).message}`);
   process.exit(1);
 }
+
+if (!bind.handle || !bind.order) {
+  console.error(`[${ENTRY}] PREDICTED.json is missing handle/order — refusing to emit an unbound record.`);
+  process.exit(1);
+}
+
+mkdirSync(outputDir, { recursive: true });
+copyFileSync(source, target);
+console.log(`[${ENTRY}] bind record for ${bind.handle} written to ${target}`);
